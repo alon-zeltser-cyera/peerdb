@@ -2,6 +2,7 @@ package peerflow
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -70,4 +71,18 @@ func TestFailOnNoProgressCancelsSnapshot(t *testing.T) {
 	require.Equal(t, exceptions.ApplicationErrorTypeIrrecoverableSnapshotNoProgress.String(), appErr.Type())
 	require.Equal(t, 3*time.Hour, elapsed, "two passing hourly checks, then the third fails and stops the snapshot")
 	env.AssertExpectations(t)
+}
+
+func TestGetCloneWorkflowID(t *testing.T) {
+	require.Equal(t,
+		"clone_my_mirror_public_users_11111111_2222_3333_4444_555555555555",
+		getCloneWorkflowID("my-mirror", "public.users", testRunID))
+
+	mirror := strings.Repeat("m", 100)
+	table := strings.Repeat("s", 63) + "." + strings.Repeat("t", 62)
+	first := getCloneWorkflowID(mirror, table+"1", testRunID)
+	second := getCloneWorkflowID(mirror, table+"2", testRunID)
+	require.Len(t, first, maxWorkflowIDLength)
+	require.Len(t, second, maxWorkflowIDLength)
+	require.NotEqual(t, first, second, "two tables of one snapshot must not share an ID")
 }

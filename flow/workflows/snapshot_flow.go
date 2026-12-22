@@ -103,6 +103,14 @@ func (s *SnapshotFlowExecution) closeSlotKeepAlive(
 	return nil
 }
 
+// getCloneWorkflowID returns the child workflow ID for a table's initial load. It is also that load's flow job name.
+func getCloneWorkflowID(flowName string, srcName string, runID string) string {
+	return buildWorkflowID(
+		shared.ReplaceIllegalCharactersWithUnderscores(fmt.Sprintf("clone_%s_%s", flowName, srcName)),
+		shared.ReplaceIllegalCharactersWithUnderscores("_"+runID),
+	)
+}
+
 func (s *SnapshotFlowExecution) cloneTable(
 	ctx workflow.Context,
 	boundSelector *shared.BoundSelector,
@@ -121,8 +129,7 @@ func (s *SnapshotFlowExecution) cloneTable(
 	dstName := mapping.DestinationTableIdentifier
 	originalRunID := workflow.GetInfo(ctx).OriginalRunID
 
-	childWorkflowID := fmt.Sprintf("clone_%s_%s_%s", flowName, srcName, originalRunID)
-	childWorkflowID = shared.ReplaceIllegalCharactersWithUnderscores(childWorkflowID)
+	childWorkflowID := getCloneWorkflowID(flowName, srcName, originalRunID)
 
 	s.logger.Info(fmt.Sprintf("Obtained child id %s for source table %s and destination table %s",
 		childWorkflowID, srcName, dstName), cloneLog)
