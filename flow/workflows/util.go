@@ -1,7 +1,10 @@
 package peerflow
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"log/slog"
+	"strings"
 	"time"
 
 	"go.temporal.io/sdk/log"
@@ -11,6 +14,23 @@ import (
 	"github.com/PeerDB-io/peerdb/flow/generated/protos"
 	"github.com/PeerDB-io/peerdb/flow/internal"
 )
+
+// maxWorkflowIDLength is the limit on a Temporal workflow ID, in bytes. PeerDB sets limit.maxIDLength to it because
+// Temporal's SQL schema stores workflow IDs as VARCHAR(255).
+const maxWorkflowIDLength = 255
+
+// buildWorkflowID returns name+suffix, shortening name if the ID would exceed maxWorkflowIDLength. Temporal rejects a
+// child workflow with a longer ID by failing the parent's workflow task, which is retried forever, so the mirror hangs.
+// A shortened name ends with a hash of the full name, so names that only differ in the removed part stay distinct.
+func buildWorkflowID(name string, suffix string) string {
+	if len(name)+len(suffix) <= maxWorkflowIDLength {
+		return name + suffix
+	}
+	hash := sha256.Sum256([]byte(name))
+	hashSuffix := "_" + hex.EncodeToString(hash[:8]) + suffix
+	// the cut can split a multi-byte character
+	return strings.ToValidUTF8(name[:maxWorkflowIDLength-len(hashSuffix)], "") + hashSuffix
+}
 
 func GetSideEffect[T any](ctx workflow.Context, f func(workflow.Context) T) T {
 	sideEffect := workflow.SideEffect(ctx, func(ctx workflow.Context) any {

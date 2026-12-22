@@ -249,7 +249,7 @@ func (q *QRepPartitionFlowExecution) replicatePartitions(ctx workflow.Context,
 
 // getPartitionWorkflowID returns the child workflow ID for a new sync flow.
 func (q *QRepFlowExecution) getPartitionWorkflowID(ctx workflow.Context) string {
-	return fmt.Sprintf("qrep-part-%s-%s", q.config.FlowJobName, GetUUID(ctx))
+	return buildWorkflowID("qrep-part-"+q.config.FlowJobName, "-"+GetUUID(ctx))
 }
 
 // startChildWorkflow starts a single child workflow.
